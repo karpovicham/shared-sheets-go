@@ -1,0 +1,21 @@
+[
+  {"case":"selected file","name":"list_sheets","args":{},"result":[{"id":"demo","name":"Example"}]},
+  {"case":"literal read","name":"read_cells","args":{"id":"demo","tab":"O'Brien","range":"A1"},"result":{"values":[[42]]}},
+  {"case":"single cell overflow","name":"update_cells","args":{"id":"demo","tab":"Data","range":"B2","values":[[1,2]]},"error":"columns"},
+  {"case":"second row overflow","name":"update_cells","args":{"id":"demo","tab":"Data","range":"Z1:AA2","values":[[1],[1,2,3]]},"error":"columns"},
+  {"case":"too many rows","name":"update_cells","args":{"id":"demo","tab":"Data","range":"B2:C2","values":[[1],[2]]},"error":"rows"},
+  {"case":"reversed range","name":"read_cells","args":{"id":"demo","tab":"Data","range":"B2:A1"},"error":"A1 range"},
+  {"case":"literal write","name":"update_cells","args":{"id":"demo","tab":"Data","range":"A1","values":[["=1+1"]]},"result":{"updatedCells":1},"write":"PUT"},
+  {"case":"unselected","name":"read_cells","args":{"id":"other","tab":"Data","range":"A1"},"error":"Picker"},
+  {"case":"outside folder","name":"update_cells","args":{"id":"demo","tab":"Data","range":"A1","values":[["bad"]]},"meta":{"parents":["elsewhere"]},"error":"configured folder"},
+  {"case":"trashed","name":"read_cells","args":{"id":"demo","tab":"Data","range":"A1"},"meta":{"trashed":true},"error":"configured folder"},
+  {"case":"missing parent","name":"list_sheets","args":{},"meta":{"parents":null},"error":"configured folder"},
+  {"case":"wrong type","name":"list_sheets","args":{},"meta":{"mimeType":"application/pdf"},"error":"configured folder"},
+  {"case":"bad range","name":"read_cells","args":{"id":"demo","tab":"Data","range":"B0"},"error":"A1"},
+  {"case":"reject null","name":"update_cells","args":{"id":"demo","tab":"Data","range":"A1","values":[[null]]},"error":"rows"},
+  {"case":"inspect","name":"inspect_links","args":{"id":"demo","links":[{"tab":"Data","cell":"B2"}]},"result":[{"tab":"Data","cell":"B2","sheetId":7,"value":{"stringValue":"old"},"href":null,"runs":0}]},
+  {"case":"native link","name":"set_links","args":{"id":"demo","links":[{"tab":"Data","cell":"B2","targetTab":"Data","targetCell":"A1","expected":{"stringValue":"old"},"expectedHref":null}]},"write":"POST","result":{"updated":1}},
+  {"case":"stale cell","name":"set_links","args":{"id":"demo","links":[{"tab":"Data","cell":"B2","targetTab":"Data","targetCell":"A1","expected":{"stringValue":"changed"},"expectedHref":null}]},"error":"Cell changed"},
+  {"case":"stale hyperlink","name":"set_links","args":{"id":"demo","links":[{"tab":"Data","cell":"B2","targetTab":"Data","targetCell":"A1","expected":{"stringValue":"old"},"expectedHref":"stale"}]},"error":"Cell changed"},
+  {"case":"moved during update","name":"set_links","args":{"id":"demo","links":[{"tab":"Data","cell":"B2","targetTab":"Data","targetCell":"A1","expected":{"stringValue":"old"},"expectedHref":null}]},"move":true,"error":"configured folder"}
+]

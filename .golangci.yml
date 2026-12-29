@@ -1,0 +1,30 @@
+version: "2"
+
+run:
+  # Analyze the macOS integration tests without running their approval dialogs.
+  build-tags:
+    - keychain_integration
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    # Google API requests must respect cancellation and release responses.
+    - noctx
+    - bodyclose
+    # Catch timeout arithmetic and errors lost during handling.
+    - durationcheck
+    - errorlint
+    - nilerr
+  settings:
+    govet:
+      enable:
+        - nilness
+
+formatters:
+  enable:
+    - gofmt

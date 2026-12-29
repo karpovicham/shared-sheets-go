@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect Google Sheets · Shared Sheets</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f3;color:#193e37;font:16px/1.5 system-ui}
+main{width:min(92%,520px);margin:9vh auto;padding:clamp(20px,5vw,40px);background:white;border:1px solid #d5e0dc;border-radius:20px}
+header{font-weight:700;color:#116453;letter-spacing:.08em;font-size:13px}h1{font-size:30px;line-height:1.2;letter-spacing:-.03em}
+label{display:block;font-weight:600;margin-top:24px}input,button{width:100%;padding:12px;border-radius:8px;font:inherit}
+input{margin:6px 0;border:1px solid #78958b}button{background:#096852;color:white;border:0;cursor:pointer;margin-top:16px;font-weight:600}
+button:disabled{opacity:.55}small{display:block;color:#546762}#status{margin-bottom:0}#status:empty{display:none}
+</style></head>
+<body><main>
+<header>SHARED SHEETS</header>
+<h1>Work in one shared sheet</h1>
+<p>Choose one Google Sheet directly inside your configured folder. You and Codex can both edit the original.</p>
+<label for="key">Google Picker API key</label>
+<input id="key" type="password" autocomplete="off" placeholder="AIza…">
+<small>Use the restricted browser key. Keep your OAuth secret in Keychain.</small>
+<button disabled>Sign in with Google</button>
+<p id="status" role="status">Loading Google sign-in…</p>
+<p><small>Only confirm the file you want to share. Google may grant access before the connector checks the folder. Each running server requires its own Mac approval. Locking one session leaves other sessions open.</small></p>
+</main>
+<script src="https://accounts.google.com/gsi/client"></script>
+<script src="https://apis.google.com/js/api.js"></script>
+<script>
+const cfg=/*CONFIG*/,button=document.querySelector('button'),out=document.querySelector('#status'),key=document.querySelector('#key')
+let pending,auth,picker
+function state(message,busy=false){
+  out.textContent=message
+  button.disabled=busy
+  button.textContent=pending?'Choose spreadsheet':'Sign in with Google'
+}
+async function post(payload){
+  const res=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'XmlHttpRequest'},body:JSON.stringify(payload)})
+  if(!res.ok)throw Error((await res.text())||'Request failed. Reopen the link from Codex.')
+  return res.json()
+}
+function choose(){
+  const p=google.picker
+  const view=new p.DocsView(p.ViewId.SPREADSHEETS).setParent(cfg.folder).setMimeTypes(cfg.mime)
+  picker=new p.PickerBuilder().setAppId(cfg.clientId.split('-')[0]).setDeveloperKey(key.value.trim())
+    .setOAuthToken(pending.accessToken).setMaxItems(1).enableFeature(p.Feature.NAV_HIDDEN)
+    .addView(view).setCallback(async data=>{
+      if(data.action===p.Action.CANCEL)return state('Selection cancelled. No sheet connected.')
+      if(data.action!==p.Action.PICKED)return
+      if(data.docs?.length!==1)return state('Choose one spreadsheet.')
+      state('Checking the folder and testing automatic refresh…',true)
+      try{
+        await post({action:'select',ticket:pending.ticket,id:data.docs[0].id})
+        pending=null
+        key.value=''
+        document.querySelector('main').replaceChildren()
+        const title=document.createElement('h1'),message=document.createElement('p')
+        title.textContent='Connected'
+        message.textContent=data.docs[0].name+' is ready. You can close this tab and return to Codex.'
+        document.querySelector('main').append(title,message)
+        picker.dispose?.()
+        picker=null
+      }catch(e){
+        if(!e.message.toLowerCase().startsWith('select a google'))pending=null
+        state(e.message)
+      }
+    }).build()
+  picker.setVisible(true)
+}
+if(!window.gapi||!window.google?.accounts?.oauth2)out.textContent='Google scripts failed to load. Check your connection and reload.'
+else gapi.load('picker',()=>{
+  auth=google.accounts.oauth2.initCodeClient({
+    client_id:cfg.clientId,scope:cfg.scope,include_granted_scopes:false,ux_mode:'popup',select_account:true,
+    error_callback:()=>state('Sign-in was closed. Try again.'),
+    callback:async r=>{
+      if(!r.code)return state('Google did not issue an authorization code.')
+      try{
+        pending=await post({action:'begin',code:r.code})
+        state('Select one spreadsheet.',true)
+        choose()
+      }catch(e){state(e.message)}
+    }
+  })
+  state('')
+  button.onclick=()=>{
+    if(!/^AIza[\w-]+$/.test(key.value.trim()))return state('Enter your restricted Google Picker API key.')
+    state('Waiting for Google…',true)
+    try{if(pending)choose();else auth.requestCode()}catch(e){state(e.message)}
+  }
+})
+</script></body></html>

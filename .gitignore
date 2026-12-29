@@ -1,0 +1,37 @@
+# Local executables and Go test output
+/shared-sheets-go
+/keychain
+*.test
+*.prof
+coverage.out
+coverage.html
+*.log
+
+# Local settings and credentials. Keep config.example.yaml in Git.
+config.yaml
+config.yml
+config.local.*
+/.codex/config.toml
+.env
+.env.*
+client_secret*.json
+credentials*.json
+token*.json
+*service-account*.json
+*.pem
+*.p12
+*.p8
+*.pfx
+*.key
+
+# Private exports and verification data
+/roadmap.json
+snapshot-*.json
+verification.json
+*.xlsx
+*.csv
+
+# macOS and editors
+.DS_Store
+.idea/
+.vscode/

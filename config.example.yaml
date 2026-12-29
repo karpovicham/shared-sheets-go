@@ -1,0 +1,19 @@
+google:
+  folder_id: "YOUR_DRIVE_FOLDER_ID"
+  read_retries: 2
+  max_retry_after: 4s
+  request_timeout: 20s
+picker:
+  read_timeout: 10s
+  write_timeout: 65s
+  sign_in_ttl: 1h
+  selection_ttl: 10m
+auth:
+  origin: "http://127.0.0.1:48237"
+  scope: "https://www.googleapis.com/auth/drive.file"
+  refresh_ahead: 90s
+  approval_timeout: 2m
+shutdown:
+  helper_timeout: 2s
+  wait_timeout: 5s
+  picker_timeout: 3s
