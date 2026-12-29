@@ -4,7 +4,7 @@ Edit one private Google Sheet with Codex on macOS. You both work in the same doc
 
 ## System architecture
 
-Codex launches [the Go server](main.go) and uses the Model Context Protocol (MCP) to discover and call [nine tools](internal/connector/tools.json). The server checks file access and makes Google API requests on your behalf.
+Codex launches [the Go server](main.go) and uses the Model Context Protocol (MCP) to discover and call [the available tools](internal/connector/tools.json). The server checks file access and makes Google API requests on your behalf.
 
 ```mermaid
 flowchart TB
@@ -30,7 +30,7 @@ flowchart TB
         drive["Drive API"]
         sheets["Sheets API"]
         file[("Selected spreadsheet")]
-        sheets <-->|Cell values and links| file
+        sheets <-->|Values, formulas and links| file
     end
 
     server <-->|Token exchange and refresh| auth
@@ -67,8 +67,15 @@ Codex can check the task and underlying cell value, update B2 if both conditions
 | --- | --- |
 | `session_status`, `list_sheets` | Check authorization and verify the selected file against Drive. |
 | `read_cells`, `update_cells` | Read displayed values or write literal values within an explicit A1 range. |
+| `extend_formula_ranges` | [Extend count formulas](docs/mcp.md#extending-count-formulas) to a later row or include all future rows. |
 | `inspect_links`, `set_links` | Inspect the current value and URL before linking to another cell in this spreadsheet. |
 | `lock`, `disconnect`, `connect` | End the unlocked session, forget the saved selection and refresh token, or start sign-in. |
+
+**Count future rows.** For a dashboard that counts project milestones, try this prompt first.
+
+> Preview how Dashboard!B10 and C10 would count all future rows in Projects. Show me both formulas before and after. Don’t write anything.
+
+The server can turn `=COUNTA(Projects!E5:E32)` into `=COUNTA(Projects!E5:E)`. Once applied, Google Sheets includes new rows even when Codex is offline. Keep notes and subtotals out of the counted column.
 
 **File access.** Google grants per-file access. The [server checks](internal/sheets/client.go) the selected ID, file type, direct parent and trash status on every sheet operation. Moving the file to a subfolder blocks access. To switch files, call `disconnect` then `connect`. Revoke Google consent separately in [Google Account connections](https://myaccount.google.com/connections).
 

@@ -21,13 +21,15 @@ func (c *Connector) Server() (*mcp.Server, error) {
 	if err := json.Unmarshal(definitions, &tools); err != nil {
 		return nil, fmt.Errorf("read MCP tools: %w", err)
 	}
-	server := mcp.NewServer(&mcp.Implementation{Name: "shared-sheets-go", Version: "0.2.0"}, nil)
+	server := mcp.NewServer(&mcp.Implementation{Name: "shared-sheets-go", Version: "0.3.1"}, nil)
 	for _, tool := range tools {
 		switch tool.Name {
 		case "read_cells":
 			registerSheet(server, tool, c, (*sheets.Client).ReadCells)
 		case "update_cells":
 			registerSheet(server, tool, c, (*sheets.Client).UpdateCells)
+		case "extend_formula_ranges":
+			registerSheet(server, tool, c, (*sheets.Client).ExtendFormulaRanges)
 		case "inspect_links":
 			registerSheet(server, tool, c, (*sheets.Client).InspectLinks)
 		case "set_links":

@@ -293,9 +293,9 @@ func call(a *Connector, ctx context.Context, name string, raw json.RawMessage) (
 	})
 }
 
-func TestMCP(t *testing.T) {
+func testMCPClient(t *testing.T, a *Connector) *mcp.ClientSession {
+	t.Helper()
 	ctx := t.Context()
-	a := connected(t, mock(t))
 	server, err := a.Server()
 	if err != nil {
 		t.Fatal(err)
@@ -305,23 +305,29 @@ func TestMCP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() {
+	t.Cleanup(func() {
 		if err := ss.Close(); err != nil {
 			t.Error(err)
 		}
-	}()
+	})
 	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
 	cs, err := client.Connect(ctx, ct, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() {
+	t.Cleanup(func() {
 		if err := cs.Close(); err != nil {
 			t.Error(err)
 		}
-	}()
+	})
+	return cs
+}
+
+func TestMCP(t *testing.T) {
+	ctx := t.Context()
+	cs := testMCPClient(t, connected(t, mock(t)))
 	list, err := cs.ListTools(ctx, nil)
-	if err != nil || len(list.Tools) != 9 {
+	if err != nil || len(list.Tools) != 10 {
 		t.Fatalf("tools: %v %v", list, err)
 	}
 	for _, tool := range list.Tools {

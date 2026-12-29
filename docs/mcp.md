@@ -12,7 +12,7 @@ Codex launches [the executable](../main.go) as a child process. The [Go MCP SDK]
 | --- | --- |
 | `initialize` | Client and server agree on a protocol version and exchange capabilities. |
 | `notifications/initialized` | The client signals that it is ready. This notification has no request ID or response. |
-| `tools/list` | The server returns nine tool definitions with descriptions, input schemas and annotations. Discovery requires no Google sign-in. |
+| `tools/list` | The server returns tool definitions with descriptions, input schemas and annotations. Discovery requires no Google sign-in. |
 | `tools/call` | Codex names one tool and supplies arguments. The server returns a result with the matching request ID. |
 
 When Codex closes stdin, the server shuts down and releases the helper. See the [MCP lifecycle](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle) and [shutdown tests](../main_test.go).
@@ -36,7 +36,7 @@ sequenceDiagram
     M-->>C: Protocol version and capabilities
     C->>M: notifications/initialized
     C->>M: tools/list
-    M-->>C: Nine tools and their input schemas
+    M-->>C: Tools and their input schemas
 
     Note over C,S: First protected call
     C->>M: tools/call · list_sheets
@@ -110,6 +110,59 @@ For the [README example](../README.md#how-codex-uses-mcp), Codex can call `list_
 The outer `id` matches the response to the request. The inner `id` identifies the spreadsheet. The SDK validates the [tool schema](../internal/connector/tools.json). The server obtains an approved session, [checks the file against Drive](../internal/sheets/client.go) and [writes literal values](../internal/sheets/cells.go) within the specified range.
 
 Codex can call `read_cells` again to verify the result. The condition check and write are separate requests. Another editor can change the cell between them.
+
+## Extending count formulas
+
+Use `extend_formula_ranges` when a dashboard stops counting new rows. The [server](../internal/sheets/formulas.go) builds the new formula from the one already stored in the cell. It preserves the function, source tab, columns, starting rows and criteria. Ordinary `update_cells` writes stay literal, even for text starting with `=`.
+
+### Choose how far to count
+
+| Choose one argument | Existing range | Result | When to use it |
+| --- | --- | --- | --- |
+| `"lastRow": 32` | `Projects!E5:E30` | `Projects!E5:E32` | Stop at a specific row before notes or subtotals. The row must be later and inside the grid. |
+| `"openEnded": true` | `Projects!E5:E30` | `Projects!E5:E` | Include future rows automatically. Check the rest of the column for unrelated values first. |
+
+### Preview and apply
+
+1. Get the selected file ID from `list_sheets`. Call `inspect_links` for the target cells and copy each exact `value.formulaValue` into `expectedFormula`. A displayed total alone cannot identify the formula.
+2. Call `extend_formula_ranges` with the following example arguments, substituting the selected file ID and actual formulas. Omitting `apply` also gives a read-only preview.
+
+```json
+{
+  "id": "selected-spreadsheet-id",
+  "tab": "Dashboard",
+  "sourceTab": "Projects",
+  "openEnded": true,
+  "cells": [
+    {
+      "cell": "B10",
+      "expectedFormula": "=COUNTA(Projects!E5:E30)"
+    },
+    {
+      "cell": "C10",
+      "expectedFormula": "=COUNTIFS(Projects!E5:E30,\"?*\",Projects!G5:G30,\"Done\")"
+    }
+  ],
+  "apply": false
+}
+```
+
+3. Review the returned `changes`. In this example, both counts should start at row 5 and use the same end boundary.
+
+| Cell | Expected `after` formula |
+| --- | --- |
+| B10 | `=COUNTA(Projects!E5:E)` |
+| C10 | `=COUNTIFS(Projects!E5:E,"?*",Projects!G5:G,"Done")` |
+
+4. After approval, repeat the same arguments with `"apply": true`. Keep client approval enabled. The flag requests a write and the server does not require a prior preview.
+5. Check `applied`, inspect both saved formulas with `inspect_links` and compare the totals from `read_cells` with the source rows.
+
+### What the server checks
+
+- Each request targets 1–20 distinct, unlinked formula cells on one tab. All references must point to a different tab in the selected spreadsheet.
+- The parser accepts simple uppercase `COUNTA`, `COUNTIF` and two-condition `COUNTIFS` with bounded, single-column A1 ranges and plain quoted text criteria where applicable. Paired ranges must cover the same rows. Already open ranges, nested functions, external references and arbitrary replacements are rejected.
+- On apply, the server reads the cells again. If any formula differs from its expected value, the entire request stops before writing. Inspect the cells and review a fresh preview before retrying.
+- The server rechecks the selected file, folder, type and trash status before submitting one batch. Only the target cells’ entered values change. The read and write are separate, so a concurrent edit between them can still be overwritten.
 
 ## Handling failures
 
