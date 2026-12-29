@@ -4,43 +4,21 @@ Edit one private Google Sheet with Codex on macOS. You both work in the same doc
 
 ## System architecture
 
-Codex launches [the Go server](main.go) and uses the Model Context Protocol (MCP) to discover and call [the available tools](internal/connector/tools.json). The server checks file access and makes Google API requests on your behalf.
-
 ```mermaid
-flowchart TB
+flowchart LR
     subgraph mac["Your Mac"]
-        codex["Codex · MCP client"]
-        browser["Browser · Google Picker"]
-        vault[("macOS login Keychain")]
-
-        subgraph binary["shared-sheets-go · one executable, two processes"]
-            server["MCP server · parent process"]
-            helper["Keychain helper · child process"]
-            server -->|Launches on demand| helper
-            server <-->|Private pipes| helper
-        end
-
-        codex <-->|MCP over stdio| server
-        browser <-.->|Local HTTP during setup| server
-        helper <-->|Approved access| vault
+        C[Codex] <-->|MCP over stdio| S[MCP server]
+        S <-->|Private pipes| K[Keychain helper]
     end
-
-    subgraph google["Google services"]
-        auth["Google OAuth"]
-        drive["Drive API"]
-        sheets["Sheets API"]
-        file[("Selected spreadsheet")]
-        sheets <-->|Values, formulas and links| file
+    subgraph cloud["Google"]
+        G[OAuth, Drive and Sheets] <--> F[Selected spreadsheet]
     end
-
-    server <-->|Token exchange and refresh| auth
-    server <-->|File and folder metadata| drive
-    server <-->|Reads and writes| sheets
+    S <-->|HTTPS| G
 ```
 
-**Why one binary and two processes?** One executable keeps installation simple and the two processes on the same version. The server [starts itself in helper mode](internal/keychain/vault.go) so the [Mac approval dialog](internal/keychain/helper.go) has its own main thread. During shutdown, the server can stop the helper even if the dialog is still open.
+**One binary, two processes.** Codex launches the [server](main.go), which starts a [helper](internal/keychain/helper.go) on demand. One executable keeps both processes on the same version. The helper runs the Mac dialog on its own main thread and asks for approval once per unlocked session.
 
-The helper requests approval once per unlocked session. The server holds decrypted credentials in memory during that session. Each server process has its own approval. Calling `lock` affects only the current process.
+[See the full MCP request flow](docs/mcp.md#sequence-diagram)
 
 ## Setup
 
